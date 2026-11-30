@@ -220,6 +220,35 @@ test('logging-only: no enforcement surface and unverified tokens are recorded', 
     eq(rec.auth.jwt.header.alg, 'HS256', 'algorithm still logged');
 });
 
+test('configured JWT claims are redacted and derived values do not leak them', async function () {
+    const now = Math.floor(Date.now() / 1000);
+    const token = shapedToken(
+        { alg: 'RS256' },
+        { sub: 'u', exp: now + 60, email: 'a@b.example', groups: ['/staff'],
+          realm_access: { roles: ['ops'] } });
+    const r = mockRequest({
+        rawIn: [['Authorization', 'Bearer ' + token]],
+        vars: { jl_redact_claims: 'email, groups' },
+    });
+    await jsonlog.request(r);
+    const a = JSON.parse(r.variables.jl_jwt);
+    eq(a.jwt.claims.email, '[REDACTED]', 'email redacted');
+    eq(a.jwt.claims.groups, '[REDACTED]', 'groups redacted');
+    eq(a.jwt.derived.groups, [], 'groups not re-derived');
+    eq(a.jwt.derived.roles, ['ops'], 'other derived values kept');
+    eq(a.jwt.claims_redacted, ['email', 'groups'], 'redaction list');
+});
+
+test('claims are untouched when no redaction is configured', async function () {
+    const now = Math.floor(Date.now() / 1000);
+    const token = shapedToken({ alg: 'RS256' }, { sub: 'u', exp: now + 60, email: 'a@b.example' });
+    const r = mockRequest({ rawIn: [['Authorization', 'Bearer ' + token]] });
+    await jsonlog.request(r);
+    const a = JSON.parse(r.variables.jl_jwt);
+    eq(a.jwt.claims.email, 'a@b.example', 'kept');
+    eq(a.jwt.claims_redacted, [], 'no hits');
+});
+
 test('token source: $jl_token overrides the Authorization header', async function () {
     const now = Math.floor(Date.now() / 1000);
     const token = shapedToken({ alg: 'RS256' }, { sub: 'cookie-user', exp: now + 60 });

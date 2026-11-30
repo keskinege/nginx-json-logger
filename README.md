@@ -116,6 +116,19 @@ When `$jl_token` is declared it takes precedence, and a `Bearer ` prefix is
 optional. If it is declared but empty, the request is treated as having **no
 token** — there is no fallback to `Authorization` in that location.
 
+### Claim redaction
+
+JWT claims are stored verbatim by default. Redact top-level claims per location:
+
+```nginx
+set $jl_redact_claims "email,name,phone_number,groups";
+```
+
+Each named claim becomes `"[REDACTED]"` and is listed in
+`auth.jwt.claims_redacted`. Values derived from a redacted claim are not
+re-derived (redacting `groups` leaves `derived.groups` empty), so the value does
+not leak through another field. Names are matched exactly and are case-sensitive.
+
 ### Module constants (edit `njs/jsonlog.js`, then reload)
 
 | Constant | Default | Meaning |
@@ -182,6 +195,7 @@ jq -c '.log.redactions' /var/log/nginx/json.log | sort -u
 |---|---|
 | `request.body.state` / `response.body.state` | `captured`, `empty`, `omitted`, `omitted_too_large`, `omitted_transport_limit`, `chunked`, `not_read`, `not_supported`, `error` |
 | `auth.source` | `authorization` or `jl_token` |
+| `auth.jwt.claims_redacted` | claim names replaced with `[REDACTED]` |
 | `auth.verdict` | `missing` (no bearer), `malformed` (undecodable), `not_checked` (decoded, never verified) |
 | `auth.validation.errors[].code` | see the validation table below |
 | `auth.validation.reason_hint` | `signature_or_key` when a denial has no observable cause, else `null` |
@@ -280,7 +294,7 @@ to the 401.
 ## Development (this repo)
 
 ```sh
-make unit       # 36 handler tests under Node (no licence needed)
+make unit       # 38 handler tests under Node (no licence needed)
 make contract   # schema contract over a generated record
 make check      # unit + contract (also runs in GitHub Actions)
 make up         # demo stack: NGINX Plus + httpbin + UDP listener (needs licence)

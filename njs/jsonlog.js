@@ -115,6 +115,30 @@ function dedupe(arr) {
     return out;
 }
 
+function claimRedactions(r) {
+    const out = [];
+    const raw = safeVar(r, 'jl_redact_claims', '');
+    const parts = String(raw).split(',');
+    for (let i = 0; i < parts.length; i++) {
+        const t = parts[i].trim();
+        if (t) { out.push(t); }
+    }
+    return out;
+}
+
+function redactClaims(claims, names) {
+    if (!names.length) { return { claims: claims, hits: [] }; }
+    const out = {};
+    const hits = [];
+    const keys = Object.keys(claims);
+    for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (names.indexOf(k) !== -1) { out[k] = '[REDACTED]'; hits.push(k); }
+        else { out[k] = claims[k]; }
+    }
+    return { claims: out, hits: hits };
+}
+
 function deriveClaims(claims, now) {
     const scopes = typeof claims.scope === 'string' ? claims.scope.split(/\s+/).filter(Boolean) : [];
     const audiences = Array.isArray(claims.aud) ? claims.aud : (claims.aud ? [claims.aud] : []);
@@ -172,11 +196,12 @@ function readJwt(r) {
                  verdict: 'malformed', error: { code: 'decode', detail: 'header or payload is not JSON' }, jwt: null };
     }
     const now = Math.floor(Date.now() / 1000);
+    const redacted = redactClaims(claims, claimRedactions(r));
     const expOk = typeof claims.exp === 'number' ? now <= claims.exp + CLOCK_SKEW_S : null;
     const nbfOk = typeof claims.nbf === 'number' ? now + CLOCK_SKEW_S >= claims.nbf : null;
     const iatOk = typeof claims.iat === 'number' ? claims.iat <= now + CLOCK_SKEW_S : null;
     return {
-        present: true, scheme: 'Bearer', source: b.source || null,
+        present: true, scheme: b.scheme || 'Bearer', source: b.source || null,
         verdict: 'not_checked', error: null,
         jwt: {
             fingerprint_sha256: sha256Hex(String(b.token)),
@@ -184,12 +209,12 @@ function readJwt(r) {
             segments: { header_bytes: parts[0].length, payload_bytes: parts[1].length, signature_bytes: parts[2].length },
             header: { alg: header.alg || null, typ: header.typ || null, kid: header.kid || null,
                       cty: header.cty || null, crit: header.crit || null },
-            claims: claims,
-            derived: deriveClaims(claims, now),
+            claims: redacted.claims,
+            derived: deriveClaims(redacted.claims, now),
             checks: { signature_valid: null, alg_ok: null, exp_ok: expOk, nbf_ok: nbfOk, iat_ok: iatOk,
                       iss_ok: null, aud_ok: null, required_claims_ok: null,
                       clock_skew_s: CLOCK_SKEW_S, verified_by: 'none' },
-            claims_redacted: [],
+            claims_redacted: redacted.hits,
         },
     };
 }

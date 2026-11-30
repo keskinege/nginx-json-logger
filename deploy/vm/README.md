@@ -164,6 +164,15 @@ set $jl_token $cookie_auth_token;   # or $http_x_token, $session_jwt
 
 Declared `$jl_token` wins; empty means no token (no fallback).
 
+JWT claims are kept verbatim unless you redact them:
+
+```nginx
+set $jl_redact_claims "email,name,groups";
+```
+
+Redacted names appear in `auth.jwt.claims_redacted`, and derived values built
+from them (for example `derived.groups`) are not re-populated.
+
 **Transport.** Default is a file log. For UDP:
 
 ```nginx
