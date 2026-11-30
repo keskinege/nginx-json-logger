@@ -1,6 +1,6 @@
 # jsonlog on a VM
 
-Install and use the logger on an existing **NGINX Plus** host. Two phases: install
+Install and use the logger on an existing **NGINX** host (Plus, or OSS with njs ≥ 0.9.9). Two phases: install
 the module and wire the include, then (optionally) install a self-contained demo
 that exercises native `auth_jwt` with the dummy HS256 IdP.
 
@@ -8,9 +8,9 @@ that exercises native `auth_jwt` with the dummy HS256 IdP.
 
 | Requirement | Check |
 |---|---|
-| NGINX Plus r33+ | `nginx -v` → `nginx/1.31.x (nginx-plus-r37)` |
+| NGINX Plus r33+, or OSS nginx with njs ≥ 0.9.9 | `nginx -v`; `nginx -V 2>&1 \| grep -i njs` |
 | njs ≥ 0.9.9 | `nginx -V 2>&1 \| grep -i njs`; `readRequestArrayBuffer` needs 0.9.9 |
-| njs module installed | `apt install nginx-plus-module-njs` |
+| njs module installed | `nginx-plus-module-njs` (Plus) or `nginx-module-njs` (OSS) |
 | `auth_jwt` built in | `nginx -V 2>&1 \| grep auth_jwt` |
 | valid licence | `/etc/nginx/license.jwt` (or beside a custom `-c` config) |
 | `jq`, `openssl` | for the demo and log inspection |

@@ -1,6 +1,6 @@
 # jsonlog
 
-Full request/response JSON access logging for **NGINX Plus**. One njs file plus
+Full request/response JSON access logging for **NGINX** (Plus, or OSS with njs ≥ 0.9.9). One njs file plus
 nginx snippets. JWT payloads are **decoded and logged, never verified** — this is
 an observability component, not an authorization one.
 
@@ -286,5 +286,5 @@ matrix.
 ## Install on a VM
 
 `deploy/vm/install.sh` installs the module, snippets and rotation into an
-existing NGINX Plus host; `deploy/vm/README.md` covers wiring, the demo server
+existing NGINX host; `deploy/vm/README.md` covers wiring, the demo server
 and troubleshooting.

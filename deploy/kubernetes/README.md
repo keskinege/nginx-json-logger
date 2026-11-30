@@ -2,7 +2,8 @@
 
 A standalone **NGINX Plus** pod running `jsonlog`, plus httpbin and a generated
 HS256 JWKS. `auth_jwt` is enabled on `/api/` so the logger's 401 explanation
-path is exercised end to end.
+path is exercised end to end. The logger itself also runs on OSS nginx with
+njs ≥ 0.9.9; Plus is used here only for the demo's `auth_jwt`.
 
 ## Prerequisites
 
