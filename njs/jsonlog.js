@@ -18,6 +18,10 @@ function safeVar(r, name, fallback) {
     } catch (e) { return fallback; }
 }
 
+function hasVar(r, name) {
+    try { return r.variables[name] !== undefined; } catch (e) { return false; }
+}
+
 function jsonVar(r, name, fallback) {
     const v = safeVar(r, name, '');
     if (!v) { return fallback; }
@@ -137,27 +141,34 @@ function deriveClaims(claims, now) {
 }
 
 function bearer(r) {
+    if (hasVar(r, 'jl_token')) {
+        const explicit = String(safeVar(r, 'jl_token', '')).trim();
+        if (!explicit) { return { present: false, source: 'jl_token' }; }
+        const m = /^Bearer\s+(.+)$/i.exec(explicit);
+        return { present: true, scheme: m ? 'Bearer' : 'token',
+                 token: m ? m[1] : explicit, source: 'jl_token' };
+    }
     const h = r.headersIn.authorization;
-    if (!h) { return { present: false }; }
+    if (!h) { return { present: false, source: null }; }
     const m = /^Bearer\s+(.+)$/i.exec(String(h).trim());
-    if (!m) { return { present: true, scheme: String(h).split(/\s+/)[0], token: null }; }
-    return { present: true, scheme: 'Bearer', token: m[1] };
+    if (!m) { return { present: true, scheme: String(h).split(/\s+/)[0], token: null, source: 'authorization' }; }
+    return { present: true, scheme: 'Bearer', token: m[1], source: 'authorization' };
 }
 
 function readJwt(r) {
     const b = bearer(r);
     if (!b.present) {
-        return { present: false, scheme: null, source: null, verdict: 'missing', error: null, jwt: null };
+        return { present: false, scheme: null, source: b.source || null, verdict: 'missing', error: null, jwt: null };
     }
     if (!b.token || String(b.token).split('.').length !== 3) {
-        return { present: true, scheme: b.scheme || null, source: 'authorization',
+        return { present: true, scheme: b.scheme || null, source: b.source || null,
                  verdict: 'malformed', error: { code: 'segments', detail: 'expected three segments' }, jwt: null };
     }
     const parts = String(b.token).split('.');
     const header = b64urlJson(parts[0]);
     const claims = b64urlJson(parts[1]);
     if (!header || !claims) {
-        return { present: true, scheme: 'Bearer', source: 'authorization',
+        return { present: true, scheme: 'Bearer', source: b.source || null,
                  verdict: 'malformed', error: { code: 'decode', detail: 'header or payload is not JSON' }, jwt: null };
     }
     const now = Math.floor(Date.now() / 1000);
@@ -165,7 +176,7 @@ function readJwt(r) {
     const nbfOk = typeof claims.nbf === 'number' ? now + CLOCK_SKEW_S >= claims.nbf : null;
     const iatOk = typeof claims.iat === 'number' ? claims.iat <= now + CLOCK_SKEW_S : null;
     return {
-        present: true, scheme: 'Bearer', source: 'authorization',
+        present: true, scheme: 'Bearer', source: b.source || null,
         verdict: 'not_checked', error: null,
         jwt: {
             fingerprint_sha256: sha256Hex(String(b.token)),
@@ -564,7 +575,7 @@ function buildAuth(r) {
         catch (e) { recordError(r, 'auth_parse', e); }
     }
     try {
-        if (r.headersIn && r.headersIn.authorization) { return readJwt(r); }
+        if (hasVar(r, 'jl_token') || (r.headersIn && r.headersIn.authorization)) { return readJwt(r); }
     } catch (e) { recordError(r, 'auth_decode', e); }
     if (int(r, 'status') === 401) {
         const challenge = headerFromPairs(r.rawHeadersOut, 'www-authenticate') || '';

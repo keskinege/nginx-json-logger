@@ -154,6 +154,16 @@ Expected records:
 
 ## 6. Production settings
 
+### Token source
+
+Default is `Authorization: Bearer`. For a cookie or custom header:
+
+```nginx
+set $jl_token $cookie_auth_token;   # or $http_x_token, $session_jwt
+```
+
+Declared `$jl_token` wins; empty means no token (no fallback).
+
 **Transport.** Default is a file log. For UDP:
 
 ```nginx

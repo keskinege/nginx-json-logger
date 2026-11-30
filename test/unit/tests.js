@@ -220,6 +220,52 @@ test('logging-only: no enforcement surface and unverified tokens are recorded', 
     eq(rec.auth.jwt.header.alg, 'HS256', 'algorithm still logged');
 });
 
+test('token source: $jl_token overrides the Authorization header', async function () {
+    const now = Math.floor(Date.now() / 1000);
+    const token = shapedToken({ alg: 'RS256' }, { sub: 'cookie-user', exp: now + 60 });
+    const r = mockRequest({
+        rawIn: [['Authorization', 'Bearer ' + shapedToken({ alg: 'RS256' }, { sub: 'header-user', exp: now + 60 })]],
+        vars: { jl_token: token },
+    });
+    await jsonlog.request(r);
+    const a = JSON.parse(r.variables.jl_jwt);
+    eq(a.source, 'jl_token', 'source');
+    eq(a.jwt.claims.sub, 'cookie-user', 'token from variable');
+});
+
+test('token source: an empty $jl_token means no token, no header fallback', async function () {
+    const now = Math.floor(Date.now() / 1000);
+    const headerToken = shapedToken({ alg: 'RS256' }, { sub: 'header-user', exp: now + 60 });
+    const r = mockRequest({
+        rawIn: [['Authorization', 'Bearer ' + headerToken]],
+        vars: { jl_token: '' },
+    });
+    await jsonlog.request(r);
+    const a = JSON.parse(r.variables.jl_jwt);
+    eq(a.present, false, 'no token');
+    eq(a.source, 'jl_token', 'declared source');
+    eq(a.verdict, 'missing', 'missing');
+});
+
+test('token source: a Bearer-prefixed $jl_token is accepted', async function () {
+    const now = Math.floor(Date.now() / 1000);
+    const token = shapedToken({ alg: 'RS256' }, { sub: 'u', exp: now + 60 });
+    const r = mockRequest({ vars: { jl_token: 'Bearer ' + token } });
+    await jsonlog.request(r);
+    eq(JSON.parse(r.variables.jl_jwt).jwt.claims.sub, 'u', 'decoded');
+});
+
+test('token source: emit fallback decodes $jl_token after a denial', function () {
+    const now = Math.floor(Date.now() / 1000);
+    const token = shapedToken({ alg: 'RS256' }, { sub: 'u', exp: now - 120 });
+    const r = mockRequest({
+        vars: { status: '401', jl_token: token, request_id: 't1', time_iso8601: '2026-11-19T20:42:11+00:00' },
+    });
+    const rec = JSON.parse(jsonlog.emit(r));
+    eq(rec.auth.source, 'jl_token', 'source');
+    eq(rec.auth.validation.errors[0].code, 'expired', 'reason');
+});
+
 test('upstream prefers config-captured host and port', function () {
     const r = mockRequest({ vars: {
         upstream_addr: '10.0.0.9:8080',

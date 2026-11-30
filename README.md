@@ -104,6 +104,18 @@ Upstream target fields come from the maps in `http.conf`:
 replace the maps with a rewrite-phase `set` — `set` evaluates before the proxy
 module and stores an empty value, which turns `configured`/`url` into `null`.
 
+### Token source
+
+Default: `Authorization: Bearer`. For a cookie or custom header:
+
+```nginx
+set $jl_token $cookie_auth_token;   # or $http_x_token, $session_jwt
+```
+
+When `$jl_token` is declared it takes precedence, and a `Bearer ` prefix is
+optional. If it is declared but empty, the request is treated as having **no
+token** — there is no fallback to `Authorization` in that location.
+
 ### Module constants (edit `njs/jsonlog.js`, then reload)
 
 | Constant | Default | Meaning |
@@ -169,6 +181,7 @@ jq -c '.log.redactions' /var/log/nginx/json.log | sort -u
 | Field | Values |
 |---|---|
 | `request.body.state` / `response.body.state` | `captured`, `empty`, `omitted`, `omitted_too_large`, `omitted_transport_limit`, `chunked`, `not_read`, `not_supported`, `error` |
+| `auth.source` | `authorization` or `jl_token` |
 | `auth.verdict` | `missing` (no bearer), `malformed` (undecodable), `not_checked` (decoded, never verified) |
 | `auth.validation.errors[].code` | see the validation table below |
 | `auth.validation.reason_hint` | `signature_or_key` when a denial has no observable cause, else `null` |
@@ -220,7 +233,8 @@ jq -c 'select(.auth.validation.reason_hint != null) | {request_id, hint: .auth.v
 ```
 
 Caveats: request bodies may be absent on a denied request because `js_access`
-can be skipped when `auth_jwt` denies first; and a signature failure is a
+can be skipped when `auth_jwt` denies first; tokens from cookies or custom headers
+need `set $jl_token …` (see Token source); and a signature failure is a
 hypothesis, never a verified verdict. Set the expectations to the same values
 the gateway enforces, or you will log mismatches that are real but irrelevant
 to the 401.
@@ -266,9 +280,9 @@ to the 401.
 ## Development (this repo)
 
 ```sh
-make unit       # 32 handler tests under Node (no licence needed)
+make unit       # 36 handler tests under Node (no licence needed)
 make contract   # schema contract over a generated record
-make check      # unit + contract
+make check      # unit + contract (also runs in GitHub Actions)
 make up         # demo stack: NGINX Plus + httpbin + UDP listener (needs licence)
 make e2e        # curl/jq assertions against the demo stack
 make down
