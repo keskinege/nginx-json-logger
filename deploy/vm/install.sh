@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Install jsonlog into an existing NGINX Plus installation.
+# Install jsonlog into an existing NGINX installation (Plus, or OSS with njs >= 0.9.9).
 # Does not modify nginx.conf: it installs the module + snippets and prints the
 # two lines you must add.
 #
@@ -46,17 +46,22 @@ JSONLOG_DIR="$PREFIX/conf.d/jsonlog"
 NJS_DIR="$PREFIX/njs"
 
 echo "==> checking NGINX Plus and njs"
-if ! nginx -v 2>&1 | grep -q "nginx-plus"; then
-    echo "ERROR: this is not NGINX Plus (nginx -v did not contain 'nginx-plus')." >&2
-    echo "       js_access and auth_jwt require Plus." >&2
+IS_PLUS=0
+if nginx -v 2>&1 | grep -q "nginx-plus"; then IS_PLUS=1; fi
+if [ "$DEMO" = "1" ] && [ "$IS_PLUS" = "0" ]; then
+    echo "ERROR: --demo uses auth_jwt, which is NGINX Plus only." >&2
+    echo "       Omit --demo to install the logging module on OSS nginx." >&2
     exit 1
 fi
-if [ "$JS_ONLY" = "0" ] && ! nginx -V 2>&1 | grep -q "http_auth_jwt_module"; then
-    echo "WARN: auth_jwt not reported by nginx -V; the demo's auth_jwt block will fail nginx -t." >&2
+if [ "$IS_PLUS" = "0" ]; then
+    echo "WARN: OSS nginx: jsonlog needs njs >= 0.9.9 (js_access, readRequestArrayBuffer)." >&2
+fi
+if [ "$DEMO" = "1" ] && ! nginx -V 2>&1 | grep -q "http_auth_jwt_module"; then
+    echo "WARN: auth_jwt not reported by nginx -V; the demo will fail nginx -t." >&2
 fi
 if ! ls "$PREFIX"/modules-enabled/*js* >/dev/null 2>&1 \
    && ! nginx -V 2>&1 | grep -qi "njs"; then
-    echo "WARN: njs module not detected. Install nginx-plus-module-njs and add"
+    echo "WARN: njs module not detected. Install nginx-module-njs (OSS) or nginx-plus-module-njs (Plus) and add"
     echo "      load_module modules/ngx_http_js_module.so;  to the main context."
 fi
 

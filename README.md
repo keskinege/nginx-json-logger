@@ -251,7 +251,10 @@ to the 401.
   record.
 - **The log contains PII.** Identity claims and request bodies; keep `0640`,
   bound retention, and treat it as a personal-data store.
-- **OSS nginx is not supported** (`js_access` requires the njs module and njs ≥ 0.9.9).
+- **OSS nginx works with njs ≥ 0.9.9** (`js_access`, `readRequestArrayBuffer`);
+  older packaged njs lacks `js_access`, in which case build the njs module from
+  source. Plus-only extras: the demo's `auth_jwt` and `$upstream_last_*` — without
+  them `last_peer`/`server_name` are null, but logging still works.
 - **Probes P2–P8 passed** on 2026-11-30 (NGINX Plus r37.1.1, njs 1.0.1) except
   P7, which is withdrawn (no verification in scope): body filter with buffering,
   request-body capture, upstream target, `Content-Encoding`, syslog datagrams and

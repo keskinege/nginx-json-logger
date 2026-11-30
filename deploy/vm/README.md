@@ -15,8 +15,9 @@ that exercises native `auth_jwt` with the dummy HS256 IdP.
 | valid licence | `/etc/nginx/license.jwt` (or beside a custom `-c` config) |
 | `jq`, `openssl` | for the demo and log inspection |
 
-OSS nginx is not supported: `js_access` needs the njs module and `auth_jwt` is
-Plus-only.
+OSS nginx is supported when the njs module is ≥ 0.9.9 (`js_access`,
+`readRequestArrayBuffer`); most packaged OSS njs is older, so build the module
+from source if needed. The optional demo uses `auth_jwt`, which is Plus-only.
 
 ## 1. Copy the repo to the VM
 
@@ -184,7 +185,7 @@ set $jl_allowed_algs      "RS256";
 | Symptom | Cause |
 |---|---|
 | `nginx -t`: unknown directive `js_access` | njs older than 0.9.9, or module not loaded |
-| `nginx -t`: unknown directive `auth_jwt` | OSS nginx, not Plus |
+| `nginx -t`: unknown directive `auth_jwt` | the demo is Plus-only; omit `--demo` on OSS |
 | `license file is required` though the file exists | Plus started with `-c <path>` looks for `license.jwt` **beside that config** |
 | `js: SyntaxError: Token "of" not supported` | njs build lacks `for…of`; this repo already uses index loops — reinstall `jsonlog.js` |
 | every record is `{"event":"log_error"}` | check `error_log` for `emit_failed`; usually a stale `jsonlog.js` |
