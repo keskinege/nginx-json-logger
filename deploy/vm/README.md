@@ -71,6 +71,11 @@ location /events/ {
 }
 ```
 
+`location.conf`/`no-body.conf` rely on the lazy maps in `http.conf`
+(`$proxy_host` → `$jl_upstream_host`, `$proxy_port` → `$jl_upstream_port`) for
+`upstream.configured` and the derived URL. Include `http.conf` in `http {}`; do
+not replace those maps with `set` — a rewrite-phase `set` stores an empty value.
+
 Then:
 
 ```sh
