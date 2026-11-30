@@ -71,8 +71,11 @@ location /healthz/ {
 }
 ```
 
-No other directive is required. There is no `auth_jwt`, no JWKS endpoint and no
-`/_jwks` location.
+`http.conf` also defines two lazy maps, `$jl_upstream_host` and
+`$jl_upstream_port`, because njs cannot read `$proxy_host` directly. Keep them if
+you inline the configuration instead of including `http.conf`.
+
+There is no `auth_jwt`, no JWKS endpoint and no `/_jwks` location.
 
 ### 3. Reload
 
@@ -95,6 +98,11 @@ set $jl_upstream_uri_mapped  "1";       # proxy_pass has a URI part → url:null
 
 `url_confidence` is `overridden`, `derived` or `partial`; `partial` means the
 record deliberately carries no URL rather than a plausible wrong one.
+
+Upstream target fields come from the maps in `http.conf`:
+`$proxy_host`/`$proxy_port` → `$jl_upstream_host`/`$jl_upstream_port`. Do not
+replace the maps with a rewrite-phase `set` — `set` evaluates before the proxy
+module and stores an empty value, which turns `configured`/`url` into `null`.
 
 ### Module constants (edit `njs/jsonlog.js`, then reload)
 
@@ -228,6 +236,7 @@ to the 401.
 | `auth.verdict: "not_checked"` | Normal: the token was decoded, not verified. |
 | `upstream` is `null` | Response came from `js_content`/static/`return`, not a proxied upstream. |
 | `url_confidence: "partial"` | `proxy_pass` has a URI part or uses variables. Set `$jl_upstream_url` for an exact value. |
+| `upstream.configured` is null | `http.conf` (with its `map` directives) is not included, or was replaced by a `set` of `$jl_upstream_host`. |
 | Bodies missing | Check `body.state`: oversize, chunked (no `Content-Length`), or the location used `no-body.conf`. |
 | Empty body but upstream sent one | Probe P2: `js_body_filter` interaction with `proxy_buffering`. See the ops doc. |
 | Log grows too fast | Lower caps in `TRANSPORT_LIMITS`, disable bodies with `$jl_bodies 0`, or rotate sooner. |

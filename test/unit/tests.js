@@ -220,6 +220,34 @@ test('logging-only: no enforcement surface and unverified tokens are recorded', 
     eq(rec.auth.jwt.header.alg, 'HS256', 'algorithm still logged');
 });
 
+test('upstream prefers config-captured host and port', function () {
+    const r = mockRequest({ vars: {
+        upstream_addr: '10.0.0.9:8080',
+        jl_upstream_host: 'httpbin', jl_upstream_port: '80',
+        uri: '/x', args: '', request_method: 'GET',
+    }});
+    const u = jsonlog.__upstream(r);
+    eq(u.configured, { host: 'httpbin', port: '80' }, 'configured from jl_ vars');
+    eq(u.request.url, 'http://httpbin:80/x', 'derived url');
+    eq(u.request.host_header, 'httpbin', 'host header');
+});
+
+test('responseHeaders captures upstream_last values before log phase', function () {
+    const r = mockRequest({
+        vars: { status: '200', upstream_last_addr: '10.0.0.9', upstream_last_server_name: 'backend:8080' },
+        rawOut: [],
+    });
+    jsonlog.responseHeaders(r);
+    eq(r.variables.jl_upstream_last_addr, '10.0.0.9', 'last addr captured');
+    eq(r.variables.jl_upstream_last_server, 'backend:8080', 'server name captured');
+
+    delete r.variables.upstream_last_addr;
+    delete r.variables.upstream_last_server_name;
+    const u = jsonlog.__upstream(r);
+    eq(u.last_peer, '10.0.0.9', 'fallback to capture');
+    eq(u.server_name, 'backend:8080', 'server name from capture');
+});
+
 test('upstream URL is derived with confidence and never guessed', function () {
     const r = mockRequest({ vars: {
         upstream_addr: '10.0.1.7:8080',

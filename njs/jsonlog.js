@@ -334,6 +334,8 @@ function responseHeaders(r) {
             truncated: false,
             chunks: 0,
         };
+        setVar(r, 'jl_upstream_last_addr', safeVar(r, 'upstream_last_addr', ''));
+        setVar(r, 'jl_upstream_last_server', safeVar(r, 'upstream_last_server_name', ''));
         setVar(r, 'jl_rsp_meta', JSON.stringify(meta));
     } catch (e) { recordError(r, 'response_headers', e); }
 }
@@ -414,7 +416,9 @@ function splitHostPort(host, port) {
 }
 
 function upstreamSection(r) {
-    const hp = splitHostPort(safeVar(r, 'proxy_host', ''), safeVar(r, 'proxy_port', ''));
+    const hostRaw = safeVar(r, 'jl_upstream_host', '') || safeVar(r, 'proxy_host', '');
+    const portRaw = safeVar(r, 'jl_upstream_port', '') || safeVar(r, 'proxy_port', '');
+    const hp = splitHostPort(hostRaw, portRaw);
     const scheme = safeVar(r, 'jl_upstream_scheme', 'http') || 'http';
     const uri = safeVar(r, 'uri', '');
     const args = safeVar(r, 'args', '');
@@ -431,13 +435,13 @@ function upstreamSection(r) {
     }
     return {
         peer: safeVar(r, 'upstream_addr', '') || null,
-        last_peer: safeVar(r, 'upstream_last_addr', '') || null,
-        server_name: safeVar(r, 'upstream_last_server_name', '') || null,
+        last_peer: safeVar(r, 'jl_upstream_last_addr', '') || safeVar(r, 'upstream_last_addr', '') || null,
+        server_name: safeVar(r, 'jl_upstream_last_server', '') || safeVar(r, 'upstream_last_server_name', '') || null,
         configured: { host: hp.host, port: hp.port },
         request: {
             method: str(r, 'request_method'), uri: path, url: url,
             url_confidence: confidence, scheme: scheme,
-            host_header: safeVar(r, 'jl_upstream_host_header', '') || safeVar(r, 'proxy_host', '') || null,
+            host_header: safeVar(r, 'jl_upstream_host_header', '') || hostRaw || null,
         },
         status: safeVar(r, 'upstream_status', '') || null,
         cache_status: safeVar(r, 'upstream_cache_status', '') || null,
