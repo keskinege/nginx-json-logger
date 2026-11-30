@@ -240,6 +240,8 @@ function transport(r) {
 
 function limits(r) { return TRANSPORT_LIMITS[transport(r)]; }
 
+function limitsFor(name) { return TRANSPORT_LIMITS[name] || TRANSPORT_LIMITS.file; }
+
 function redactValue(obj, hits, depth) {
     if (depth > 20 || obj === null || typeof obj !== 'object') { return obj; }
     if (Array.isArray(obj)) {
@@ -488,6 +490,15 @@ function upstreamSection(r) {
     };
 }
 
+function capBodyForTransport(body, cap) {
+    if (!body || typeof body.captured_bytes !== 'number' || body.captured_bytes <= cap) { return; }
+    body.value = null;
+    body.json = null;
+    body.state = 'omitted_transport_limit';
+    body.truncated = true;
+    body.captured_bytes = 0;
+}
+
 function trimRecord(rec, budget) {
     let line = JSON.stringify(rec);
     if (line.length <= budget) { return line; }
@@ -611,7 +622,7 @@ function buildAuth(r) {
     return null;
 }
 
-function emit(r) {
+function emitFor(r, name) {
     try {
         const meta = jsonVar(r, 'jl_req_meta', {});
         const rec = {
@@ -685,11 +696,11 @@ function emit(r) {
             },
             log: {
                 truncated: false, truncated_reason: null,
-                transport: safeVar(r, 'jl_transport', 'file') || 'file',
+                transport: name,
                 redactions: (meta.redactions || []).concat((rspMeta(r) || {}).redactions || []),
                 errors: jsonVar(r, 'jl_errors', []),
-                config: { bodies: true, transport: safeVar(r, 'jl_transport', 'file') || 'file',
-                          request_cap: limits(r).req, response_cap: limits(r).rsp },
+                config: { bodies: true, transport: name,
+                          request_cap: limitsFor(name).req, response_cap: limitsFor(name).rsp },
             },
         };
         (function () {
@@ -705,7 +716,10 @@ function emit(r) {
             checks.verified_by = 'none';
         })();
         if (rec.auth) { rec.auth.validation = observe(r, rec.auth); }
-        const budget = transport(r) === 'syslog'
+        const caps = limitsFor(name);
+        if (rec.request && rec.request.body) { capBodyForTransport(rec.request.body, caps.req); }
+        if (rec.response && rec.response.body) { capBodyForTransport(rec.response.body, caps.rsp); }
+        const budget = name === 'syslog'
             ? SYSLOG_RECORD_BUDGET - SYSLOG_PREFIX_RESERVE
             : Infinity;
         return trimRecord(rec, budget);
@@ -715,4 +729,7 @@ function emit(r) {
     }
 }
 
-export default { request, responseHeaders, responseBody, emit, __upstream: upstreamSection };
+function emit(r) { return emitFor(r, transport(r)); }
+function emitSyslog(r) { return emitFor(r, 'syslog'); }
+
+export default { request, responseHeaders, responseBody, emit, emitSyslog, __upstream: upstreamSection };

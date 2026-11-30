@@ -295,6 +295,41 @@ test('token source: emit fallback decodes $jl_token after a denial', function ()
     eq(rec.auth.validation.errors[0].code, 'expired', 'reason');
 });
 
+test('emitSyslog forces syslog caps without a transport setting', function () {
+    const r = mockRequest({ vars: { status: '200' } });
+    const rec = JSON.parse(jsonlog.emitSyslog(r));
+    eq(rec.log.transport, 'syslog', 'transport');
+    eq(rec.log.config.response_cap, 2048, 'syslog cap');
+});
+
+test('emitSyslog drops a body captured at the file cap', function () {
+    const chunk = Buffer.alloc(4096, 0x61).toString('base64');
+    const r = mockRequest({ vars: { status: '200' } });
+    r.variables.jl_rsp_meta = JSON.stringify({
+        status: 200, content_type: 'text/plain', body_state: 'captured',
+        captured_bytes: 4096, size: 4096, truncated: false,
+    });
+    r.variables.jl_rsp_body = chunk;
+    const rec = JSON.parse(jsonlog.emitSyslog(r));
+    eq(rec.response.body.state, 'omitted_transport_limit', 'state');
+    eq(rec.response.body.truncated, true, 'truncated');
+    eq(rec.response.body.value, null, 'value dropped');
+    eq(rec.response.body.json, null, 'json dropped');
+});
+
+test('emit (file) keeps a 4 KiB body', function () {
+    const chunk = Buffer.alloc(4096, 0x61).toString('base64');
+    const r = mockRequest({ vars: { status: '200' } });
+    r.variables.jl_rsp_meta = JSON.stringify({
+        status: 200, content_type: 'text/plain', body_state: 'captured',
+        captured_bytes: 4096, size: 4096, truncated: false,
+    });
+    r.variables.jl_rsp_body = chunk;
+    const rec = JSON.parse(jsonlog.emit(r));
+    eq(rec.response.body.captured_bytes, 4096, 'kept');
+    eq(rec.response.body.state, 'captured', 'state');
+});
+
 test('upstream prefers config-captured host and port', function () {
     const r = mockRequest({ vars: {
         upstream_addr: '10.0.0.9:8080',

@@ -151,6 +151,22 @@ include /etc/nginx/conf.d/jsonlog/syslog.conf;
 Syslog is UDP-only, lossy, one datagram per record, with an RFC3164/5424 prefix
 before the JSON. Bodies are limited to 2 KiB and the record to ~8 KiB.
 
+### Both transports at once
+
+`syslog.conf` replaces the inherited file log. To keep both, include the dual
+snippet and leave `$jl_transport` unset (so capture uses the file caps):
+
+```nginx
+location /api/ {
+    include /etc/nginx/conf.d/jsonlog/location.conf;
+    include /etc/nginx/conf.d/jsonlog/syslog-dual.conf;
+    proxy_pass http://backend;
+}
+```
+
+Each request is serialised twice: the file record keeps up to 32 KiB bodies, the
+syslog record gets 2 KiB and the 8 KiB budget. That is the cost of dual shipping.
+
 ### Kill switch
 
 ```nginx
@@ -294,7 +310,7 @@ to the 401.
 ## Development (this repo)
 
 ```sh
-make unit       # 38 handler tests under Node (no licence needed)
+make unit       # 41 handler tests under Node (no licence needed)
 make contract   # schema contract over a generated record
 make check      # unit + contract (also runs in GitHub Actions)
 make up         # demo stack: NGINX Plus + httpbin + UDP listener (needs licence)

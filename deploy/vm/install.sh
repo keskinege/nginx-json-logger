@@ -68,7 +68,7 @@ fi
 echo "==> installing files"
 install -d -m 0755 "$NJS_DIR" "$JSONLOG_DIR"
 install -m 0644 "$SRC/njs/jsonlog.js" "$NJS_DIR/jsonlog.js"
-for f in http location no-body syslog; do
+for f in http location no-body syslog syslog-dual; do
     install -m 0644 "$SRC/conf/jsonlog/$f.conf" "$JSONLOG_DIR/$f.conf"
 done
 

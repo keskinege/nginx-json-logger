@@ -181,7 +181,9 @@ set $jl_transport syslog;
 include /etc/nginx/conf.d/jsonlog/syslog.conf;
 ```
 
-Syslog is UDP-only, 2 KiB body preset, ~8 KiB record budget.
+Syslog is UDP-only, 2 KiB body preset, ~8 KiB record budget. To ship both file
+and syslog, include `syslog-dual.conf` instead and leave `$jl_transport` unset —
+the file record keeps 32 KiB bodies, the syslog copy is capped at 2 KiB.
 
 **Rotation** is installed by `install.sh` (daily, 14, `USR1`).
 
