@@ -252,16 +252,18 @@ to the 401.
 - **The log contains PII.** Identity claims and request bodies; keep `0640`,
   bound retention, and treat it as a personal-data store.
 - **OSS nginx is not supported** (`js_access` requires the njs module and njs ≥ 0.9.9).
-- **Probes P2–P8 are pending** in this repo's environment (no Plus licence):
-  `js_body_filter` buffering, njs version, upstream variables, encoding, datagram
-  limits. See the ops doc; run them on the target before production.
+- **Probes P2–P8 passed** on 2026-11-30 (NGINX Plus r37.1.1, njs 1.0.1) except
+  P7, which is withdrawn (no verification in scope): body filter with buffering,
+  request-body capture, upstream target, `Content-Encoding`, syslog datagrams and
+  `auth_jwt` availability. Re-run them on your own build — P2 and P4 were the two
+  that changed behaviour between versions.
 
 ---
 
 ## Development (this repo)
 
 ```sh
-make unit       # 29 handler tests under Node (no licence needed)
+make unit       # 32 handler tests under Node (no licence needed)
 make contract   # schema contract over a generated record
 make check      # unit + contract
 make up         # demo stack: NGINX Plus + httpbin + UDP listener (needs licence)
