@@ -26,6 +26,35 @@ scp -r logger user@vm:~/logger
 # or: git clone <repo> && cd logger
 ```
 
+## 1b. Dry run (read-only)
+
+Before installing, collect the environment evidence:
+
+```sh
+sudo ./deploy/vm/dry-run.sh | tee /tmp/jsonlog-dry-run.txt
+```
+
+It makes no changes (it runs `nginx -t` and `logrotate -d`, which only open
+files). Each line is `PASS` / `WARN` / `FAIL`; the summary counts them.
+
+What a healthy Plus host should report:
+
+| Check | Expected |
+|---|---|
+| nginx found | `nginx/1.31.x (nginx-plus-r37)` |
+| `ngx_http_js_module.so` | found under the modules path |
+| njs package | `>= 0.9.9` (Plus r37 ships 1.0.x) |
+| licence | present, or beside a custom `-c` config |
+| installed files | only after install; before install these are `FAIL` by design |
+| `nginx -T` | `load_module`, `include http.conf`, `js_import`, `js_set`, `escape=none` |
+| syslog `access_log` | if present, no `buffer=` |
+| SELinux | no recent AVCs; `httpd_can_network_connect` when the JWKS is remote |
+| systemd | no `ProtectSystem=strict` without `ReadWritePaths=/var/log/nginx` |
+| `nginx -t` | passed |
+
+Share `/tmp/jsonlog-dry-run.txt` if a `FAIL` is unclear; it names the check and
+the observed value.
+
 ## 2. Install files
 
 ```sh
